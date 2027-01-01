@@ -119,6 +119,7 @@ app.use(async (req, res, next) => {
   res.locals.currentPath = req.path;
   res.locals.googleOAuthEnabled = oauthController.isGoogleConfigured();
   res.locals.razorpayEnabled = razorpayService.isRazorpayConfigured();
+  res.locals.demoMode = process.env.DEMO_MODE === 'true';
   res.locals.currentUser = null;
   res.locals.unreadNotifications = 0;
   res.locals.activePage = '';

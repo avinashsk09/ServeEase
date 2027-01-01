@@ -47,6 +47,31 @@
         <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block btn-lg">Sign In</button>
       </form>
 
+      <% if (typeof googleOAuthEnabled !== 'undefined' && googleOAuthEnabled) { %>
+        <div style="margin-top:0.85rem;">
+          <a href="/auth/google" class="btn btn-secondary btn-block">Continue with Google</a>
+        </div>
+      <% } %>
+
+      <% if (typeof demoMode !== 'undefined' && demoMode) { %>
+        <div class="demo-box" style="margin-top:1rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.45rem;">
+            <strong>DEMO_MODE enabled</strong>
+            <span class="badge badge-cat">1-Click Test</span>
+          </div>
+          <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+            <% ['customer', 'provider', 'admin'].forEach(function(r) { %>
+              <form action="/auth/login" method="POST" style="margin:0;">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                <input type="hidden" name="email" value="<%= r %>.demo@serveease.local" />
+                <input type="hidden" name="password" value="<%= process.env.DEMO_PASSWORD || 'DemoPass123!' %>" />
+                <button type="submit" class="btn btn-secondary btn-sm"><%= r.charAt(0).toUpperCase() + r.slice(1) %> Demo</button>
+              </form>
+            <% }); %>
+          </div>
+        </div>
+      <% } %>
+
       <p style="margin-top:1rem; text-align:center; font-size:0.85rem; color:var(--text-secondary);">
         New here?
         <a href="/auth/register/customer" class="link-accent">Customer Sign Up</a> &middot;
