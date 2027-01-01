@@ -82,6 +82,27 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+    },
+    passkeyCredentials: [
+      {
+        credentialID: { type: String, required: true },
+        publicKey: { type: String, required: true },
+        counter: { type: Number, default: 0 },
+        transports: [{ type: String }],
+        deviceName: { type: String, trim: true, maxlength: 80, default: 'Passkey' },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
+    currentChallenge: {
+      type: String,
+      default: null,
+      select: false,
+    },
     // Service Provider specific profile fields
     providerProfile: {
       businessName: { type: String, trim: true, maxlength: 100, default: '' },

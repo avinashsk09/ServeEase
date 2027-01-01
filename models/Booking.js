@@ -86,6 +86,23 @@ const bookingSchema = new mongoose.Schema(
       taxAmount: { type: Number, required: true },
       totalAmount: { type: Number, required: true },
     },
+    payment: {
+      mode: {
+        type: String,
+        enum: ['pay_after_service', 'online_razorpay'],
+        default: 'pay_after_service',
+      },
+      status: {
+        type: String,
+        enum: ['UNPAID', 'PENDING', 'PAID', 'FAILED', 'REFUNDED'],
+        default: 'UNPAID',
+        index: true,
+      },
+      razorpayOrderId: { type: String, trim: true, default: '' },
+      razorpayPaymentId: { type: String, trim: true, default: '' },
+      razorpaySignature: { type: String, trim: true, default: '' },
+      paidAt: { type: Date, default: null },
+    },
     status: {
       type: String,
       enum: BOOKING_STATUSES,
@@ -107,5 +124,16 @@ const bookingSchema = new mongoose.Schema(
 
 bookingSchema.index({ customer: 1, createdAt: -1 });
 bookingSchema.index({ provider: 1, status: 1, scheduledDate: 1 });
+// Atomic slot lock: prevents double-booking the same provider, date, and slot for active bookings
+bookingSchema.index(
+  { provider: 1, scheduledDate: 1, timeSlot: 1 },
+  {
+    name: 'uniq_active_provider_slot',
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ['Pending', 'Accepted', 'In Progress'] },
+    },
+  }
+);
 
 module.exports = mongoose.model('Booking', bookingSchema);

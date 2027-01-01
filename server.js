@@ -26,6 +26,9 @@ const providerRoutes = require('./routes/providerRoutes');
 const bookingRoutes = require('./routes/bookingRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const apiRoutes = require('./routes/apiRoutes');
+const oauthController = require('./controllers/oauthController');
+const razorpayService = require('./services/razorpayService');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -53,7 +56,16 @@ app.use(
 );
 
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-app.use(express.json({ limit: '1mb' }));
+app.use(
+  express.json({
+    limit: '1mb',
+    verify: (req, _res, buf) => {
+      if (req.originalUrl && req.originalUrl.startsWith('/api/webhooks/razorpay')) {
+        req.rawBody = buf.toString('utf8');
+      }
+    },
+  })
+);
 app.use(methodOverride('_method'));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1d' }));
 app.use(telemetryMiddleware);
@@ -96,11 +108,17 @@ app.use(
 );
 
 app.use(flashMiddleware);
-app.use(csrfProtection);
+// Exempt server-to-server Razorpay webhook from session CSRF (it uses HMAC-SHA256 signature verification)
+app.use((req, res, next) => {
+  if (req.path === '/api/webhooks/razorpay') return next();
+  return csrfProtection(req, res, next);
+});
 
 app.use(async (req, res, next) => {
   res.locals.helpers = helpers;
   res.locals.currentPath = req.path;
+  res.locals.googleOAuthEnabled = oauthController.isGoogleConfigured();
+  res.locals.razorpayEnabled = razorpayService.isRazorpayConfigured();
   res.locals.currentUser = null;
   res.locals.unreadNotifications = 0;
   res.locals.activePage = '';
@@ -141,6 +159,7 @@ app.use('/provider', providerRoutes);
 app.use('/bookings', writeLimiter, bookingRoutes);
 app.use('/admin', adminRoutes);
 app.use('/notifications', notificationRoutes);
+app.use('/api', apiRoutes);
 
 // 404 Handler
 app.use((req, res) => {

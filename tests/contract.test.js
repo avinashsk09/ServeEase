@@ -1,8 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 
 const User = require('../models/User');
+const Booking = require('../models/Booking');
+const razorpayService = require('../services/razorpayService');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const {
   ROLES,
@@ -83,4 +86,46 @@ test('Sliding-window rate limiter enforces limit and emits Retry-After', () => {
   assert.equal(lastErr.status, 429);
   assert.ok(headers['Retry-After']);
   assert.equal(headers['X-RateLimit-Remaining'], '0');
+});
+
+test('Booking schema enforces atomic unique slot-lock partial index', () => {
+  const indexes = Booking.schema.indexes();
+  const slotLock = indexes.find(([, opts]) => opts && opts.name === 'uniq_active_provider_slot');
+  assert.ok(slotLock, 'Missing uniq_active_provider_slot index');
+  assert.equal(slotLock[1].unique, true);
+  assert.deepEqual(slotLock[1].partialFilterExpression, {
+    status: { $in: ['Pending', 'Accepted', 'In Progress'] },
+  });
+});
+
+test('Razorpay HMAC-SHA256 payment & webhook signature verification', () => {
+  process.env.RAZORPAY_KEY_SECRET = 'test_secret_key_123';
+  process.env.RAZORPAY_WEBHOOK_SECRET = 'test_webhook_secret_456';
+
+  const validSig = crypto
+    .createHmac('sha256', 'test_secret_key_123')
+    .update('order_ABC|pay_XYZ')
+    .digest('hex');
+
+  assert.equal(
+    razorpayService.verifyPaymentSignature({
+      orderId: 'order_ABC',
+      paymentId: 'pay_XYZ',
+      signature: validSig,
+    }),
+    true
+  );
+  assert.equal(
+    razorpayService.verifyPaymentSignature({
+      orderId: 'order_ABC',
+      paymentId: 'pay_XYZ',
+      signature: 'deadbeef',
+    }),
+    false
+  );
+
+  const rawBody = JSON.stringify({ event: 'payment.captured' });
+  const whSig = crypto.createHmac('sha256', 'test_webhook_secret_456').update(rawBody).digest('hex');
+  assert.equal(razorpayService.verifyWebhookSignature(rawBody, whSig), true);
+  assert.equal(razorpayService.verifyWebhookSignature(rawBody, 'bad_sig'), false);
 });

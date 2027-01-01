@@ -5,6 +5,10 @@ const Booking = require('../models/Booking');
 const Review = require('../models/Review');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
+const SlotHold = require('../models/SlotHold');
+const { dispatchBookingEvent } = require('../services/notificationDispatcher');
+const razorpayService = require('../services/razorpayService');
+const { TIME_SLOTS } = require('../utils/constants');
 
 async function notifySafe(payload) {
   try {
@@ -146,7 +150,212 @@ exports.createBooking = async (req, res, next) => {
     req.flash('success', `Booking ${booking.bookingNumber} submitted! Waiting for provider confirmation.`);
     return res.redirect(`/bookings/${booking._id}`);
   } catch (err) {
+    // Handle MongoDB unique partial index conflict (concurrent double-booking race condition)
+    if (err && err.code === 11000) {
+      if (req.xhr || (req.get('Accept') || '').includes('application/json')) {
+        return res.status(409).json({
+          error: 'This time slot was just reserved by another customer. Please pick a different slot.',
+        });
+      }
+      req.flash('error', 'This time slot was just reserved by another customer. Please choose another available slot.');
+      return res.redirect(req.body && req.body.serviceId ? `/services/${req.body.serviceId}` : '/services');
+    }
     return next(err);
+  }
+};
+
+/**
+ * GET /bookings/availability?providerId=...&date=YYYY-MM-DD
+ * Returns free vs. booked/held time slots for a provider on a date.
+ */
+exports.getAvailability = async (req, res, next) => {
+  try {
+    const { providerId, date } = req.query;
+    if (!providerId || !mongoose.Types.ObjectId.isValid(providerId) || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({ error: 'Valid providerId and date (YYYY-MM-DD) are required.' });
+    }
+
+    const scheduledDate = new Date(`${date}T00:00:00.000Z`);
+    const now = new Date();
+
+    const [activeBookings, activeHolds] = await Promise.all([
+      Booking.find({
+        provider: providerId,
+        scheduledDate,
+        status: { $in: ['Pending', 'Accepted', 'In Progress'] },
+      })
+        .select('timeSlot')
+        .lean(),
+      SlotHold.find({
+        provider: providerId,
+        scheduledDate,
+        expiresAt: { $gt: now },
+      })
+        .select('timeSlot')
+        .lean(),
+    ]);
+
+    const bookedSet = new Set(activeBookings.map((b) => b.timeSlot));
+    const heldSet = new Set(activeHolds.map((h) => h.timeSlot));
+
+    const slots = TIME_SLOTS.map((slot) => ({
+      slot,
+      available: !bookedSet.has(slot) && !heldSet.has(slot),
+      reason: bookedSet.has(slot) ? 'booked' : heldSet.has(slot) ? 'held' : null,
+    }));
+
+    return res.json({ providerId, date, slots });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * POST /bookings/:id/payment/order — Create Razorpay Test Mode order server-side
+ */
+exports.createPaymentOrder = async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ error: 'Booking not found.' });
+    }
+    const booking = await Booking.findById(req.params.id);
+    if (!booking || booking.customer.toString() !== req.session.userId) {
+      return res.status(404).json({ error: 'Booking not found or access denied.' });
+    }
+    if (booking.payment && booking.payment.status === 'PAID') {
+      return res.status(409).json({ error: 'This booking is already paid.' });
+    }
+
+    const order = await razorpayService.createOrder({
+      amountInRupees: booking.pricing.totalAmount,
+      receipt: booking.bookingNumber,
+      notes: { bookingId: booking._id.toString(), bookingNumber: booking.bookingNumber },
+    });
+
+    booking.payment.mode = 'online_razorpay';
+    booking.payment.status = 'PENDING';
+    booking.payment.razorpayOrderId = order.id;
+    await booking.save();
+
+    return res.json({
+      orderId: order.id,
+      amount: order.amount,
+      currency: order.currency,
+      keyId: process.env.RAZORPAY_KEY_ID, // Public key only — secret never leaves server
+      bookingNumber: booking.bookingNumber,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * POST /bookings/:id/payment/verify — Verify Razorpay checkout signature server-side
+ */
+exports.verifyPayment = async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ error: 'Booking not found.' });
+    }
+    const booking = await Booking.findById(req.params.id)
+      .populate('customer', 'name email phone')
+      .populate('provider', 'name email phone');
+
+    if (!booking || booking.customer._id.toString() !== req.session.userId) {
+      return res.status(404).json({ error: 'Booking not found or access denied.' });
+    }
+    if (booking.payment && booking.payment.status === 'PAID') {
+      return res.json({ ok: true, status: 'PAID', alreadyProcessed: true });
+    }
+
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+    const isValid = razorpayService.verifyPaymentSignature({
+      orderId: razorpay_order_id || booking.payment.razorpayOrderId,
+      paymentId: razorpay_payment_id,
+      signature: razorpay_signature,
+    });
+
+    if (!isValid) {
+      booking.payment.status = 'FAILED';
+      await booking.save();
+      return res.status(400).json({ error: 'Payment signature verification failed.' });
+    }
+
+    booking.payment.mode = 'online_razorpay';
+    booking.payment.status = 'PAID';
+    booking.payment.razorpayOrderId = razorpay_order_id || booking.payment.razorpayOrderId;
+    booking.payment.razorpayPaymentId = razorpay_payment_id;
+    booking.payment.razorpaySignature = razorpay_signature;
+    booking.payment.paidAt = new Date();
+    booking.statusHistory.push({
+      status: booking.status,
+      note: `Online payment verified (${razorpay_payment_id}).`,
+      changedByRole: 'customer',
+    });
+    await booking.save();
+
+    dispatchBookingEvent({
+      booking,
+      eventType: 'payment_confirmed',
+      recipientEmail: booking.customer.email,
+      recipientPhone: booking.contactPhone,
+      subject: `Payment Confirmed — ${booking.bookingNumber}`,
+      message: `Your payment of ₹${booking.pricing.totalAmount} (Ref: ${razorpay_payment_id}) has been verified.`,
+      invoiceUrl: `/bookings/${booking._id}/invoice`,
+    }).catch(() => {});
+
+    return res.json({ ok: true, status: 'PAID', paymentId: razorpay_payment_id });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/**
+ * POST /api/webhooks/razorpay — Idempotent server-to-server webhook verification
+ */
+exports.razorpayWebhook = async (req, res) => {
+  try {
+    const signature = req.get('x-razorpay-signature');
+    const rawBody = req.rawBody || '';
+    if (!razorpayService.verifyWebhookSignature(rawBody, signature)) {
+      return res.status(401).json({ error: 'Invalid webhook signature.' });
+    }
+
+    const event = req.body;
+    if (event && event.event === 'payment.captured' && event.payload && event.payload.payment) {
+      const entity = event.payload.payment.entity;
+      const orderId = entity.order_id;
+      const paymentId = entity.id;
+
+      const booking = await Booking.findOne({ 'payment.razorpayOrderId': orderId })
+        .populate('customer', 'email phone');
+      if (booking && booking.payment.status !== 'PAID') {
+        booking.payment.status = 'PAID';
+        booking.payment.razorpayPaymentId = paymentId;
+        booking.payment.paidAt = new Date();
+        booking.statusHistory.push({
+          status: booking.status,
+          note: `Payment captured via Razorpay webhook (${paymentId}).`,
+          changedByRole: 'admin',
+        });
+        await booking.save();
+
+        dispatchBookingEvent({
+          booking,
+          eventType: 'payment_confirmed',
+          recipientEmail: booking.customer && booking.customer.email,
+          recipientPhone: booking.contactPhone,
+          subject: `Payment Confirmed — ${booking.bookingNumber}`,
+          message: `Your payment of ₹${booking.pricing.totalAmount} has been confirmed.`,
+          invoiceUrl: `/bookings/${booking._id}/invoice`,
+        }).catch(() => {});
+      }
+    }
+
+    return res.json({ received: true });
+  } catch (err) {
+    console.error('[Razorpay Webhook]', err.message);
+    return res.status(500).json({ error: 'Webhook processing error.' });
   }
 };
 
@@ -265,6 +474,20 @@ exports.updateStatus = async (req, res, next) => {
       message: note || `Status updated to "${targetStatus}" by ${role}.`,
       link: `/bookings/${booking._id}`,
     });
+
+    // Fire-and-forget idempotent email/WhatsApp dispatch
+    const recipientUser = await User.findById(notifyRecipient).select('email phone').lean();
+    if (recipientUser) {
+      dispatchBookingEvent({
+        booking,
+        eventType: `status_${targetStatus.toLowerCase().replace(/\s+/g, '_')}`,
+        recipientEmail: recipientUser.email,
+        recipientPhone: recipientUser.phone,
+        subject: `Booking ${booking.bookingNumber} is now ${targetStatus}`,
+        message: note || `Your booking status has been updated to "${targetStatus}" by ${role}.`,
+        invoiceUrl: `/bookings/${booking._id}/invoice`,
+      }).catch(() => {});
+    }
 
     req.flash('success', `Booking ${booking.bookingNumber} updated to "${targetStatus}".`);
     return res.redirect(`/bookings/${booking._id}`);

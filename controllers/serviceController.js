@@ -99,6 +99,28 @@ exports.listServices = async (req, res, next) => {
       .populate('provider', 'name city providerProfile')
       .lean();
 
+    // JSON mode for live AbortController-backed search & filtering (no page reload)
+    if (req.query.format === 'json' || (req.get('Accept') || '').includes('application/json')) {
+      return res.json({
+        count: services.length,
+        filters: { q, category: categorySlug, maxPrice: maxPrice || '', sort },
+        services: services.map((s) => ({
+          id: s._id,
+          title: s.title,
+          description: s.description,
+          price: s.price,
+          durationMinutes: s.durationMinutes,
+          serviceArea: s.serviceArea || '',
+          ratingAvg: s.ratingAvg || 0,
+          ratingCount: s.ratingCount || 0,
+          categoryName: s.category ? s.category.name : 'Service',
+          providerName:
+            (s.provider && s.provider.providerProfile && s.provider.providerProfile.businessName) ||
+            (s.provider ? s.provider.name : 'Provider'),
+        })),
+      });
+    }
+
     res.render('services/index', {
       title: 'Browse Services',
       services,
