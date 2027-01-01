@@ -1,30 +1,49 @@
-# ServeEase — Online Service Booking and Management System
+# ServeEase — Online Service Booking & Management System
 
-A full-stack **Web Development Major Project** built with **Node.js**, **Express.js**, **EJS**, **MongoDB (Mongoose)**, and **pure Vanilla CSS** connecting customers, service providers, and administrators on one role-secured platform.
+A full-stack **Online Service Booking & Management System** built with **Node.js (22.x LTS)**, **Express 4**, **EJS**, **MongoDB Atlas (Mongoose 8)**, and **Vanilla CSS** connecting customers, service providers, and administrators on a role-secured platform.
 
-## All 8 Core Modules
+**Live Demo:** https://online-service-booking-system.vercel.app/
 
-1. **User Authentication & Role Management**: Customer & Provider registration, login, `bcryptjs` password hashing, MongoDB-backed sessions (`connect-mongo`), session regeneration, CSRF protection, Helmet CSP, and strict RBAC (`admin`, `customer`, `provider`).
-2. **Customer Management**: Profile management, browse/search services, view current & past bookings, and cancel eligible bookings.
-3. **Service Provider Management**: Registration with admin approval workflow, business profile management, full Service CRUD, pricing & availability toggle, and incoming booking queue.
-4. **Service & Category Management**: 6 core categories (*Plumbing, Electrical, AC Repair, Cleaning, Painting, Computer Repair*), Admin Category CRUD (safe delete guard), and public search/filter/sort catalog.
-5. **Booking Management**: Select service, date, time slot, address & notes; full 6-state lifecycle (`Pending`, `Accepted`, `Rejected`, `In Progress`, `Completed`, `Cancelled`) with server-enforced transitions & status history timeline.
-6. **Admin Dashboard**: KPI summary (customers, providers, pending approvals, categories, services, bookings, revenue), provider approve/reject workflow, user enable/disable, category CRUD, and platform-wide booking monitor.
-7. **Reviews & Ratings**: Verified 1–5 star ratings and feedback allowed strictly once per completed booking, automatically recalculating Service and Provider rating averages.
-8. **Invoice & Booking History**: Printable GST-itemized invoice (`/bookings/:id/invoice`) powered by an immutable booking snapshot and `@media print` CSS, plus filterable booking history.
+## Core Features
+
+1. **Authentication & Zero-Trust Security**
+   - Customer & Provider registration, login, and role-based access control (`admin`, `customer`, `provider`).
+   - Memory-hard **`crypto.scrypt`** password hashing (`N=16384, r=8, p=1`, random salt, `timingSafeEqual`) with transparent upgrade from legacy `bcryptjs` hashes.
+   - MongoDB-backed sessions (`connect-mongo`), session regeneration, synchronizer CSRF protection, Helmet CSP, and sliding-window rate limiting (`X-RateLimit-*` & `Retry-After`).
+   - Server-verified **Google OAuth 2.0** (`GET /auth/google`) & **WebAuthn Passkey** challenge endpoint (`POST /auth/passkey/challenge`) — enabled via environment variables.
+2. **Booking Calendar & Atomic Slot Locking**
+   - Partial unique compound index (`uniq_active_provider_slot`) on `{ provider, scheduledDate, timeSlot }` prevents concurrent double-bookings (`409 Conflict`).
+   - Live availability endpoint (`GET /bookings/availability?providerId=...&date=YYYY-MM-DD`) supporting TTL-expiring `SlotHold` records.
+   - 6-state lifecycle (`Pending`, `Accepted`, `Rejected`, `In Progress`, `Completed`, `Cancelled`) with server-enforced transitions and `statusHistory` audit trail.
+3. **Service Catalog & Live Search (`/services`)**
+   - Debounced live search and filtering (keyword, category, max price, sort) powered by `GET /services?format=json` and `AbortController` request cancellation — zero page reloads.
+4. **Online Payments (Razorpay Test Mode) & GST Invoices**
+   - Supports **Pay After Service** and server-side **Razorpay Test Mode** (`POST /bookings/:id/payment/order`, `POST /bookings/:id/payment/verify`).
+   - Raw-body HMAC-SHA256 webhook verification (`POST /api/webhooks/razorpay`).
+   - Printable 18% GST-itemized invoice (`/bookings/:id/invoice`) built from an immutable booking snapshot, including payment status, order ID, and payment ID.
+5. **Real-Time In-App Notification Inbox & Event Dispatch**
+   - MongoDB-backed `/notifications` inbox with unread counts and mark-as-read actions for bookings, status updates, and provider approvals.
+   - Idempotent transactional **Email (Resend HTTP API)** and pluggable **WhatsApp Business Cloud API** adapters logged in `NotificationDelivery`.
+6. **Provider & Admin Analytics APIs**
+   - Real MongoDB aggregation pipelines at `GET /api/analytics/provider` and `GET /api/analytics/admin` for monthly revenue, completed jobs count, and top-rated services.
+7. **Reviews & Ratings**
+   - Verified 1–5 star ratings allowed strictly once per completed booking, recalculating Service and Provider averages automatically.
+8. **Offline Mode, Telemetry & UX Polish**
+   - Service Worker static-asset caching (`/sw.js`), live online/offline banner, unsaved-changes guard, double-submit protection, and WCAG 2.2 `:focus-visible` states.
+   - Structured SLO telemetry (`X-Request-Id`, `X-Response-Time`, slow/5xx JSON logs), weak `ETag`/`304 Not Modified` caching, and `.gitleaks.toml` secret-scanning config.
 
 ## Quick Start
 
 ```bash
 npm install
-cp .env.example .env
-docker compose up -d     # optional: starts MongoDB 7 locally
-npm run seed             # seeds demo Admin, Customers, Providers, Categories, Services, Bookings & Reviews
-npm run dev              # starts on http://localhost:3001 (or: npm start)
+cp .env.example .env      # fill in MONGODB_URI and SESSION_SECRET
+npm test                  # runs contract test suite (6/6 checks)
+npm run dev               # starts on http://localhost:3001
 ```
 
-## Demo Login Credentials (Password: `Password123!`)
-- **Admin**: `admin@serveease.com`
-- **Customer**: `ananya@example.com`
-- **Provider (Approved)**: `rajesh.pro@serveease.com`
-- **Provider (Pending Approval)**: `karan.pending@serveease.com`
+## Documentation
+- Architecture, SLOs, RTO/RPO Disaster Recovery, and External Infra Roadmap: [ARCHITECTURE.md](./ARCHITECTURE.md)
+- Environment Variables Template: [.env.example](./.env.example)
+
+## License
+MIT
