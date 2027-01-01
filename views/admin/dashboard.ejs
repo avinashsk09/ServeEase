@@ -1,0 +1,89 @@
+<%- include('../partials/head', { title }) %>
+<div class="app-shell">
+  <%- include('../partials/sidebar', { activePage }) %>
+  <main class="main-content">
+    <div class="page-wrap">
+      <%- include('../partials/flash') %>
+      <header class="page-head">
+        <div>
+          <div class="page-kicker">Admin Console</div>
+          <h1 class="page-title">Platform Overview</h1>
+          <p class="page-sub">Manage customers, approve providers, configure categories, and monitor bookings.</p>
+        </div>
+        <div style="display:flex; gap:0.5rem;">
+          <a href="/admin/categories" class="btn btn-secondary">Categories</a>
+          <a href="/admin/users?approval=pending" class="btn btn-primary">Pending Approvals (<%= stats.pendingProviders %>)</a>
+        </div>
+      </header>
+
+      <section class="stats-grid cols-3">
+        <div class="stat-card"><div class="stat-lbl">Customers</div><div class="stat-val"><%= stats.customers %></div><div class="stat-foot">Registered accounts</div></div>
+        <div class="stat-card"><div class="stat-lbl">Service Providers</div><div class="stat-val"><%= stats.providers %></div><div class="stat-foot"><%= stats.pendingProviders %> awaiting approval</div></div>
+        <div class="stat-card"><div class="stat-lbl">Completed Revenue</div><div class="stat-val tabular" style="font-size:1.6rem;"><%= helpers.formatINR(stats.revenue) %></div><div class="stat-foot"><%= stats.completedBookings %> completed bookings</div></div>
+        <div class="stat-card"><div class="stat-lbl">Categories</div><div class="stat-val"><%= stats.categories %></div><div class="stat-foot">Service verticals</div></div>
+        <div class="stat-card"><div class="stat-lbl">Active Services</div><div class="stat-val"><%= stats.services %></div><div class="stat-foot">Listed by providers</div></div>
+        <div class="stat-card"><div class="stat-lbl">Total Bookings</div><div class="stat-val"><%= stats.bookings %></div><div class="stat-foot">Across platform</div></div>
+      </section>
+
+      <% if (pendingProviders.length > 0) { %>
+        <section class="card" style="margin-bottom:1.25rem;">
+          <div class="card-head">
+            <h2 class="card-title">Pending Provider Approvals</h2>
+            <a href="/admin/users?role=provider" class="link-accent">Manage all providers →</a>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Provider / Business</th><th>Specialty</th><th>Experience</th><th>Email</th><th>Decision</th></tr></thead>
+              <tbody>
+                <% pendingProviders.forEach(function(p) { %>
+                  <tr>
+                    <td><strong><%= p.providerProfile.businessName || p.name %></strong><br /><span class="form-hint"><%= p.name %></span></td>
+                    <td><%= p.providerProfile.specialty %></td>
+                    <td><%= p.providerProfile.experienceYears %> yrs</td>
+                    <td><%= p.email %></td>
+                    <td style="white-space:nowrap;">
+                      <form action="/admin/providers/<%= p._id %>/approval?_method=PATCH" method="POST" style="display:inline;">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                        <button type="submit" name="decision" value="approved" class="btn btn-teal btn-sm">Approve</button>
+                      </form>
+                      <form action="/admin/providers/<%= p._id %>/approval?_method=PATCH" method="POST" style="display:inline;">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                        <button type="submit" name="decision" value="rejected" class="btn btn-danger-outline btn-sm">Reject</button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% } %>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">Recent Bookings</h2>
+          <a href="/admin/bookings" class="link-accent">Monitor all →</a>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Booking ID</th><th>Customer</th><th>Service</th><th>Provider</th><th>Total</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              <% recentBookings.forEach(function(b) { %>
+                <tr>
+                  <td><strong class="tabular"><%= b.bookingNumber %></strong></td>
+                  <td><%= b.customer ? b.customer.name : '—' %></td>
+                  <td><%= b.serviceSnapshot.title %></td>
+                  <td><%= b.serviceSnapshot.providerBusinessName %></td>
+                  <td class="tabular"><strong><%= helpers.formatINR(b.pricing.totalAmount) %></strong></td>
+                  <td><span class="badge badge-<%= helpers.badgeClass(b.status) %>"><%= b.status %></span></td>
+                  <td><a href="/bookings/<%= b._id %>" class="btn btn-secondary btn-sm">Inspect</a></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<%- include('../partials/scripts') %>

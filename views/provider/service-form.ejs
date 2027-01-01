@@ -1,0 +1,72 @@
+<%- include('../partials/head', { title }) %>
+<div class="app-shell">
+  <%- include('../partials/sidebar', { activePage }) %>
+  <main class="main-content">
+    <div class="page-wrap">
+      <a href="/provider/services" style="font-size:0.84rem; color:var(--text-secondary); display:inline-block; margin-bottom:0.8rem;">← Back to my services</a>
+      <header class="page-head">
+        <div>
+          <div class="page-kicker"><%= mode === 'edit' ? 'Update Listing' : 'New Listing' %></div>
+          <h1 class="page-title"><%= mode === 'edit' ? 'Edit Service' : 'Add a New Service' %></h1>
+        </div>
+      </header>
+
+      <section class="card card-pad" style="max-width:740px;">
+        <% if (errors && errors.length > 0) { %>
+          <div class="alert alert-error" style="margin-bottom:1rem;">
+            <ul class="alert-list"><% errors.forEach(function(e) { %><li><%= e.msg %></li><% }); %></ul>
+          </div>
+        <% } %>
+        <form action="<%= mode === 'edit' ? `/provider/services/${service._id}?_method=PUT` : '/provider/services' %>" method="POST" class="form-stack">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <div class="form-group">
+            <label class="form-label">Service Title *</label>
+            <input type="text" name="title" class="form-control" value="<%= service.title || '' %>" placeholder="e.g., Split AC Deep Jet Cleaning" required />
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">Category *</label>
+              <select name="category" class="form-control" required>
+                <option value="">Select category...</option>
+                <% categories.forEach(function(c) { %>
+                  <option value="<%= c._id %>" <%= String(service.category) === String(c._id) ? 'selected' : '' %>><%= c.name %></option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Service Area</label>
+              <input type="text" name="serviceArea" class="form-control" value="<%= service.serviceArea || '' %>" placeholder="e.g., Indiranagar, Koramangala" />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">Service Charge (₹) *</label>
+              <input type="number" name="price" class="form-control" min="50" value="<%= service.price || '' %>" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Estimated Duration (minutes) *</label>
+              <input type="number" name="durationMinutes" class="form-control" min="15" max="1440" value="<%= service.durationMinutes || 60 %>" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Description *</label>
+            <textarea name="description" class="form-control" rows="3" required><%= service.description || '' %></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Highlights (Optional)</label>
+            <input type="text" name="highlights" class="form-control" value="<%= service.highlights || '' %>" placeholder="e.g., 30-day warranty • Genuine spares" />
+          </div>
+          <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.88rem; cursor:pointer;">
+            <input type="checkbox" name="isAvailable" <%= service.isAvailable !== false && service.isAvailable !== 'false' ? 'checked' : '' %> />
+            <span>Available for customer bookings</span>
+          </label>
+          <div style="display:flex; justify-content:flex-end; gap:0.6rem; padding-top:0.75rem; border-top:1px solid var(--border);">
+            <a href="/provider/services" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-teal"><%= mode === 'edit' ? 'Save Changes' : 'Publish Service' %></button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+</div>
+<%- include('../partials/scripts') %>

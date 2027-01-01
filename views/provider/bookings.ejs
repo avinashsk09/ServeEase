@@ -1,0 +1,49 @@
+<%- include('../partials/head', { title }) %>
+<div class="app-shell">
+  <%- include('../partials/sidebar', { activePage }) %>
+  <main class="main-content">
+    <div class="page-wrap">
+      <%- include('../partials/flash') %>
+      <header class="page-head">
+        <div>
+          <div class="page-kicker">Provider Portal</div>
+          <h1 class="page-title">Incoming Booking Requests</h1>
+          <p class="page-sub">Accept, reject, start work, or mark bookings as completed.</p>
+        </div>
+      </header>
+
+      <div class="chip-row">
+        <a href="/provider/bookings" class="chip <%= !statusFilter ? 'active' : '' %>">All</a>
+        <% statuses.forEach(function(s) { %>
+          <a href="/provider/bookings?status=<%= encodeURIComponent(s) %>" class="chip <%= statusFilter === s ? 'active' : '' %>"><%= s %></a>
+        <% }); %>
+      </div>
+
+      <section class="card">
+        <% if (bookings.length > 0) { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Booking ID</th><th>Customer</th><th>Service</th><th>Schedule</th><th>Charge</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>
+                <% bookings.forEach(function(b) { %>
+                  <tr>
+                    <td><strong class="tabular"><%= b.bookingNumber %></strong></td>
+                    <td><strong><%= b.customer ? b.customer.name : 'Customer' %></strong><br /><span class="form-hint"><%= b.contactPhone %></span></td>
+                    <td><%= b.serviceSnapshot.title %></td>
+                    <td class="tabular"><%= helpers.formatDate(b.scheduledDate) %><br /><span class="form-hint"><%= b.timeSlot %></span></td>
+                    <td class="tabular"><strong><%= helpers.formatINR(b.pricing.subtotal) %></strong></td>
+                    <td><span class="badge badge-<%= helpers.badgeClass(b.status) %>"><%= b.status %></span></td>
+                    <td><a href="/bookings/<%= b._id %>" class="btn btn-primary btn-sm">Manage</a></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <div class="empty-box"><h3>No bookings found</h3><p>No requests match this status filter right now.</p></div>
+        <% } %>
+      </section>
+    </div>
+  </main>
+</div>
+<%- include('../partials/scripts') %>

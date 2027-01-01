@@ -1,0 +1,86 @@
+<%- include('../partials/head', { title }) %>
+<div class="app-shell">
+  <%- include('../partials/sidebar', { activePage }) %>
+  <main class="main-content">
+    <div class="page-wrap">
+      <%- include('../partials/flash') %>
+
+      <% if (provider.providerProfile.approvalStatus === 'pending') { %>
+        <div class="alert alert-warning" style="margin-bottom:1.1rem;">
+          <span><strong>Approval Pending:</strong> An administrator is reviewing your provider account. You can prepare your services now, and they will appear publicly once approved.</span>
+        </div>
+      <% } else if (provider.providerProfile.approvalStatus === 'rejected') { %>
+        <div class="alert alert-error" style="margin-bottom:1.1rem;">
+          <span><strong>Application Rejected:</strong> <%= provider.providerProfile.rejectionReason || 'Contact administrator for details.' %></span>
+        </div>
+      <% } %>
+
+      <header class="page-head">
+        <div>
+          <div class="page-kicker">Provider Portal</div>
+          <h1 class="page-title"><%= provider.providerProfile.businessName || provider.name %></h1>
+          <p class="page-sub">
+            <%= provider.providerProfile.specialty %>
+            <% if (provider.providerProfile.ratingCount > 0) { %>
+              &middot; <span class="stars">★ <%= provider.providerProfile.ratingAvg.toFixed(1) %></span> (<%= provider.providerProfile.ratingCount %> reviews)
+            <% } %>
+          </p>
+        </div>
+        <a href="/provider/services/new" class="btn btn-teal">+ Add Service</a>
+      </header>
+
+      <section class="stats-grid">
+        <div class="stat-card"><div class="stat-lbl">Listed Services</div><div class="stat-val"><%= stats.services %></div><div class="stat-foot">Active catalog items</div></div>
+        <div class="stat-card"><div class="stat-lbl">Pending Requests</div><div class="stat-val"><%= stats.pending %></div><div class="stat-foot">Needs accept / reject</div></div>
+        <div class="stat-card"><div class="stat-lbl">Active Jobs</div><div class="stat-val"><%= stats.active %></div><div class="stat-foot">Accepted / In progress</div></div>
+        <div class="stat-card"><div class="stat-lbl">Earnings</div><div class="stat-val tabular" style="font-size:1.55rem;"><%= helpers.formatINR(stats.earnings) %></div><div class="stat-foot"><%= stats.completed %> completed</div></div>
+      </section>
+
+      <section class="card" style="margin-bottom:1.25rem;">
+        <div class="card-head">
+          <h2 class="card-title">Recent Booking Requests</h2>
+          <a href="/provider/bookings" class="link-accent">Manage all →</a>
+        </div>
+        <% if (recentRequests.length > 0) { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Booking ID</th><th>Customer</th><th>Service</th><th>Schedule</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>
+                <% recentRequests.forEach(function(b) { %>
+                  <tr>
+                    <td><strong class="tabular"><%= b.bookingNumber %></strong></td>
+                    <td><%= b.customer ? b.customer.name : 'Customer' %></td>
+                    <td><%= b.serviceSnapshot.title %></td>
+                    <td class="tabular"><%= helpers.formatDate(b.scheduledDate) %><br /><span class="form-hint"><%= b.timeSlot %></span></td>
+                    <td><span class="badge badge-<%= helpers.badgeClass(b.status) %>"><%= b.status %></span></td>
+                    <td><a href="/bookings/<%= b._id %>" class="btn btn-secondary btn-sm">Open</a></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <div class="empty-box"><h3>No booking requests yet</h3><p>Customer bookings will appear here once submitted.</p></div>
+        <% } %>
+      </section>
+
+      <section class="card card-pad">
+        <h2 class="card-title" style="margin-bottom:0.85rem;">Recent Customer Reviews</h2>
+        <% if (reviews.length > 0) { %>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px,1fr)); gap:0.85rem;">
+            <% reviews.forEach(function(r) { %>
+              <div class="review-card">
+                <div class="stars"><%= helpers.renderStars(r.rating) %></div>
+                <p class="review-comment">&ldquo;<%= r.comment || 'Great service!' %>&rdquo;</p>
+                <div class="review-author"><strong><%= r.customer.name %></strong> &middot; <%= r.service.title %></div>
+              </div>
+            <% }); %>
+          </div>
+        <% } else { %>
+          <p class="form-hint">Customer reviews appear after completed bookings.</p>
+        <% } %>
+      </section>
+    </div>
+  </main>
+</div>
+<%- include('../partials/scripts') %>

@@ -1,0 +1,11 @@
+title = "ServeEase Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Allow example env template and test fixtures"
+paths = [
+  '''\.env\.example$''',
+  '''tests/.*''',
+]

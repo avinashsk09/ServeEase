@@ -1,0 +1,65 @@
+<%- include('../partials/head', { title }) %>
+<div class="app-shell">
+  <%- include('../partials/sidebar', { activePage }) %>
+  <main class="main-content">
+    <div class="page-wrap">
+      <%- include('../partials/flash') %>
+      <header class="page-head">
+        <div>
+          <div class="page-kicker">Admin Console</div>
+          <h1 class="page-title">Service Categories</h1>
+          <p class="page-sub">Add, rename, or remove categories displayed across the service marketplace.</p>
+        </div>
+      </header>
+
+      <div class="detail-grid" style="grid-template-columns: 1fr 1.55fr;">
+        <section class="card card-pad">
+          <h2 class="card-title" style="margin-bottom:0.9rem;">Add New Category</h2>
+          <form action="/admin/categories" method="POST" class="form-stack">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+            <div class="form-group">
+              <label class="form-label">Category Name *</label>
+              <input type="text" name="name" class="form-control" placeholder="e.g., Carpentry" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Description</label>
+              <textarea name="description" class="form-control" rows="2" placeholder="Brief summary of services in this category..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-teal btn-block">Add Category</button>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2 class="card-title">All Categories (<%= categories.length %>)</h2></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Category</th><th>Services</th><th>Edit / Delete</th></tr></thead>
+              <tbody>
+                <% categories.forEach(function(cat) { %>
+                  <tr>
+                    <td>
+                      <form action="/admin/categories/<%= cat._id %>?_method=PUT" method="POST" style="display:flex; flex-direction:column; gap:0.35rem;">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                        <input type="text" name="name" class="form-control" style="padding:0.35rem 0.6rem; font-size:0.84rem; font-weight:600;" value="<%= cat.name %>" required />
+                        <input type="text" name="description" class="form-control" style="padding:0.3rem 0.6rem; font-size:0.78rem;" value="<%= cat.description %>" placeholder="Description..." />
+                        <div><button type="submit" class="btn btn-secondary btn-sm">Save</button></div>
+                      </form>
+                    </td>
+                    <td class="tabular"><strong><%= cat.serviceCount %></strong></td>
+                    <td>
+                      <form action="/admin/categories/<%= cat._id %>?_method=DELETE" method="POST" data-confirm="Delete category <%= cat.name %>?">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                        <button type="submit" class="btn btn-danger-outline btn-sm" <%= cat.serviceCount > 0 ? 'title="Has active services"' : '' %>>Delete</button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<%- include('../partials/scripts') %>

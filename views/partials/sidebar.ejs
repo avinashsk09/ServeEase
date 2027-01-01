@@ -1,0 +1,74 @@
+<%
+  const role = currentUser ? currentUser.role : 'customer';
+  const roleLabel = role === 'admin' ? 'Administrator' : (role === 'provider' ? 'Service Provider' : 'Customer');
+%>
+<header class="mobile-bar">
+  <a href="/" class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V9.5z"/></svg>
+    </span>
+    <span>ServeEase</span>
+  </a>
+  <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-sm">Menu</button>
+</header>
+<div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+<aside id="app-sidebar" class="sidebar" aria-label="Dashboard navigation">
+  <div class="sidebar-head">
+    <div>
+      <a href="/" class="brand">
+        <span class="brand-mark light" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V9.5z"/></svg>
+        </span>
+        <span>ServeEase</span>
+      </a>
+      <span class="role-chip"><%= roleLabel %></span>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <a href="/notifications" class="nav-link <%= activePage === 'notifications' ? 'active' : '' %>" style="display:flex; justify-content:space-between; align-items:center;">
+      <span>Notifications</span>
+      <% if (typeof unreadNotifications !== 'undefined' && unreadNotifications > 0) { %>
+        <span class="badge" style="background:var(--teal, #0f766e); color:#fff; font-size:0.72rem; padding:0.1rem 0.45rem; border-radius:999px;"><%= unreadNotifications %></span>
+      <% } %>
+    </a>
+    <% if (role === 'customer') { %>
+      <div class="sidebar-label">Customer</div>
+      <a href="/customer/dashboard" class="nav-link <%= activePage === 'dashboard' ? 'active' : '' %>">Dashboard</a>
+      <a href="/services" class="nav-link">Browse Services</a>
+      <a href="/customer/bookings" class="nav-link <%= activePage === 'bookings' ? 'active' : '' %>">My Bookings</a>
+      <a href="/customer/profile" class="nav-link <%= activePage === 'profile' ? 'active' : '' %>">Profile</a>
+    <% } else if (role === 'provider') { %>
+      <div class="sidebar-label">Provider Portal</div>
+      <a href="/provider/dashboard" class="nav-link <%= activePage === 'dashboard' ? 'active' : '' %>">Dashboard</a>
+      <a href="/provider/bookings" class="nav-link <%= activePage === 'bookings' ? 'active' : '' %>">Booking Requests</a>
+      <a href="/provider/services" class="nav-link <%= activePage === 'services' ? 'active' : '' %>">My Services</a>
+      <a href="/provider/services/new" class="nav-link">+ Add Service</a>
+      <a href="/provider/profile" class="nav-link <%= activePage === 'profile' ? 'active' : '' %>">Profile</a>
+    <% } else { %>
+      <div class="sidebar-label">Admin Console</div>
+      <a href="/admin/dashboard" class="nav-link <%= activePage === 'dashboard' ? 'active' : '' %>">Dashboard</a>
+      <a href="/admin/users" class="nav-link <%= activePage === 'users' ? 'active' : '' %>">Users &amp; Providers</a>
+      <a href="/admin/categories" class="nav-link <%= activePage === 'categories' ? 'active' : '' %>">Categories</a>
+      <a href="/admin/bookings" class="nav-link <%= activePage === 'bookings' ? 'active' : '' %>">All Bookings</a>
+      <a href="/services" class="nav-link">Public Catalog</a>
+    <% } %>
+  </nav>
+
+  <% if (currentUser) { %>
+    <div class="sidebar-foot">
+      <div class="user-row">
+        <span class="avatar"><%= helpers.getInitials(currentUser.name) %></span>
+        <div style="min-width:0;">
+          <div class="user-name"><%= currentUser.name %></div>
+          <div class="user-sub"><%= currentUser.email %></div>
+        </div>
+      </div>
+      <form action="/auth/logout" method="POST">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <button type="submit" class="logout-btn">Sign Out</button>
+      </form>
+    </div>
+  <% } %>
+</aside>

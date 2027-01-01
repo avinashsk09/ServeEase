@@ -1,0 +1,135 @@
+<%- include('../partials/head', { title }) %>
+<%- include('../partials/navbar') %>
+
+<main class="container" style="padding-top: 2rem; padding-bottom: 3rem;">
+  <%- include('../partials/flash') %>
+  <a href="/services" style="font-size:0.84rem; color:var(--text-secondary); display:inline-block; margin-bottom:1rem;">← Back to all services</a>
+
+  <div class="detail-grid">
+    <div style="display:flex; flex-direction:column; gap:1.25rem;">
+      <section class="card card-pad">
+        <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap; margin-bottom:0.65rem;">
+          <span class="badge badge-cat"><%= service.category.name %></span>
+          <span class="stars"><%= service.ratingCount > 0 ? `${helpers.renderStars(service.ratingAvg)} ${service.ratingAvg.toFixed(1)} (${service.ratingCount} review${service.ratingCount === 1 ? '' : 's'})` : 'No reviews yet' %></span>
+        </div>
+        <h1 class="page-title" style="margin-bottom:0.6rem;"><%= service.title %></h1>
+        <p style="color:var(--text-secondary); line-height:1.7; margin-bottom:1rem;"><%= service.description %></p>
+
+        <% if (service.highlights) { %>
+          <div class="highlight-box" style="margin-bottom:1rem;">
+            <strong>Included Highlights:</strong> <%= service.highlights %>
+          </div>
+        <% } %>
+
+        <div style="display:flex; gap:1.5rem; flex-wrap:wrap; font-size:0.85rem; color:var(--text-secondary); padding-top:0.85rem; border-top:1px solid var(--border);">
+          <div><strong>Duration:</strong> ~<%= service.durationMinutes %> mins</div>
+          <div><strong>Service Area:</strong> <%= service.serviceArea || service.provider.city || 'Local city' %></div>
+          <div><strong>Charge:</strong> <span class="tabular"><%= helpers.formatINR(service.price) %></span> + GST</div>
+        </div>
+      </section>
+
+      <section class="card card-pad">
+        <h2 class="card-title" style="margin-bottom:0.8rem;">About the Provider</h2>
+        <div style="display:flex; align-items:center; gap:0.9rem; margin-bottom:0.75rem;">
+          <span class="avatar" style="width:46px; height:46px; font-size:0.95rem;"><%= helpers.getInitials(service.provider.providerProfile.businessName || service.provider.name) %></span>
+          <div>
+            <div style="font-weight:700; color:var(--navy); font-size:1rem;"><%= service.provider.providerProfile.businessName || service.provider.name %></div>
+            <div style="font-size:0.82rem; color:var(--text-muted);">
+              <%= service.provider.providerProfile.specialty %> &middot; <%= service.provider.providerProfile.experienceYears %> yrs exp.
+              <% if (service.provider.providerProfile.ratingCount > 0) { %>
+                &middot; ★ <%= service.provider.providerProfile.ratingAvg.toFixed(1) %> provider rating
+              <% } %>
+            </div>
+          </div>
+        </div>
+        <% if (service.provider.providerProfile.bio) { %>
+          <p style="font-size:0.88rem; color:var(--text-secondary);"><%= service.provider.providerProfile.bio %></p>
+        <% } %>
+      </section>
+
+      <section class="card card-pad">
+        <h2 class="card-title" style="margin-bottom:0.9rem;">Customer Reviews (<%= reviews.length %>)</h2>
+        <% if (reviews.length > 0) { %>
+          <div style="display:flex; flex-direction:column; gap:0.9rem;">
+            <% reviews.forEach(function(rev) { %>
+              <div style="padding-bottom:0.9rem; border-bottom:1px solid var(--border);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.25rem;">
+                  <strong style="color:var(--navy); font-size:0.88rem;"><%= rev.customer ? rev.customer.name : 'Verified Customer' %></strong>
+                  <span style="font-size:0.76rem; color:var(--text-muted);"><%= helpers.formatDate(rev.createdAt) %></span>
+                </div>
+                <div class="stars" style="margin-bottom:0.25rem;"><%= helpers.renderStars(rev.rating) %></div>
+                <p style="font-size:0.86rem; color:var(--text-secondary);"><%= rev.comment || 'Rated without additional comment.' %></p>
+              </div>
+            <% }); %>
+          </div>
+        <% } else { %>
+          <p class="form-hint">No reviews yet. Be the first to rate this service after booking!</p>
+        <% } %>
+      </section>
+    </div>
+
+    <aside class="card card-pad booking-box">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:1rem;">
+        <h2 class="card-title">Request Booking</h2>
+        <span class="service-price tabular"><%= helpers.formatINR(service.price) %></span>
+      </div>
+
+      <% if (!currentUser) { %>
+        <div class="alert alert-info" style="margin-bottom:1rem;">
+          <span>Sign in as a customer to submit a booking request for this service.</span>
+        </div>
+        <a href="/auth/login" class="btn btn-primary btn-block">Sign In to Book</a>
+        <a href="/auth/register/customer" class="btn btn-secondary btn-block" style="margin-top:0.5rem;">Create Free Customer Account</a>
+      <% } else if (currentUser.role !== 'customer') { %>
+        <div class="alert alert-warning">
+          <span>You are signed in as <strong><%= currentUser.role %></strong>. Switch to a customer account to book services.</span>
+        </div>
+      <% } else { %>
+        <form action="/bookings" method="POST" class="form-stack">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <input type="hidden" name="serviceId" value="<%= service._id %>" />
+
+          <div class="form-group">
+            <label for="b-date" class="form-label">Preferred Date *</label>
+            <input type="date" id="b-date" name="scheduledDate" class="form-control" min="<%= minDate %>" value="<%= minDate %>" required />
+          </div>
+
+          <div class="form-group">
+            <label for="b-slot" class="form-label">Time Slot *</label>
+            <select id="b-slot" name="timeSlot" class="form-control" required>
+              <% timeSlots.forEach(function(slot) { %>
+                <option value="<%= slot %>"><%= slot %></option>
+              <% }); %>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="b-address" class="form-label">Service Address *</label>
+            <textarea id="b-address" name="address" class="form-control" rows="2" placeholder="Flat/House no., street, landmark..." required><%= currentUser.address || '' %></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="b-phone" class="form-label">Contact Phone *</label>
+            <input type="text" id="b-phone" name="contactPhone" class="form-control" value="<%= currentUser.phone || '' %>" placeholder="+91 98XXX XXXXX" required />
+          </div>
+
+          <div class="form-group">
+            <label for="b-notes" class="form-label">Issue Notes (Optional)</label>
+            <input type="text" id="b-notes" name="customerNotes" class="form-control" placeholder="e.g., AC remote blinking, gate code..." />
+          </div>
+
+          <div class="price-breakdown">
+            <div class="price-row"><span>Service Charge</span><span class="tabular"><%= helpers.formatINR(service.price) %></span></div>
+            <div class="price-row"><span>GST (<%= Math.round(taxRate * 100) %>%)</span><span class="tabular"><%= helpers.formatINR(taxAmount) %></span></div>
+            <div class="price-row total"><span>Estimated Total</span><span class="tabular"><%= helpers.formatINR(totalAmount) %></span></div>
+          </div>
+
+          <button type="submit" id="book-submit-btn" class="btn btn-teal btn-block btn-lg">Confirm Booking Request</button>
+          <p class="form-hint" style="text-align:center;">Pay directly after service completion. Printable invoice generated automatically.</p>
+        </form>
+      <% } %>
+    </aside>
+  </div>
+</main>
+
+<%- include('../partials/footer') %>

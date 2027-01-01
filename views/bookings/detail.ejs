@@ -1,0 +1,169 @@
+<%- include('../partials/head', { title }) %>
+<div class="app-shell">
+  <%- include('../partials/sidebar', { activePage }) %>
+  <main class="main-content">
+    <div class="page-wrap">
+      <%- include('../partials/flash') %>
+      <a href="<%= currentUser.role === 'admin' ? '/admin/bookings' : (currentUser.role === 'provider' ? '/provider/bookings' : '/customer/bookings') %>" style="font-size:0.84rem; color:var(--text-secondary); display:inline-block; margin-bottom:0.8rem;">← Back to bookings</a>
+
+      <header class="page-head">
+        <div>
+          <div style="display:flex; align-items:center; gap:0.55rem; margin-bottom:0.35rem;">
+            <span class="badge badge-cat"><%= booking.serviceSnapshot.categoryName %></span>
+            <span class="badge badge-<%= helpers.badgeClass(booking.status) %>"><%= booking.status %></span>
+          </div>
+          <h1 class="page-title"><%= booking.serviceSnapshot.title %></h1>
+          <p class="page-sub tabular">Booking <strong><%= booking.bookingNumber %></strong> &middot; Created <%= helpers.formatDateTime(booking.createdAt) %></p>
+        </div>
+        <div style="display:flex; gap:0.5rem;">
+          <a href="/bookings/<%= booking._id %>/invoice" class="btn btn-secondary">Printable Invoice</a>
+        </div>
+      </header>
+
+      <div class="detail-grid">
+        <div style="display:flex; flex-direction:column; gap:1.15rem;">
+          <section class="card card-pad">
+            <h2 class="card-title" style="margin-bottom:0.85rem;">Service &amp; Schedule Details</h2>
+            <div class="form-grid-2" style="font-size:0.87rem; color:var(--text-secondary); gap:0.85rem;">
+              <div><strong style="color:var(--navy); display:block;">Scheduled Date</strong><span class="tabular"><%= helpers.formatDate(booking.scheduledDate) %></span></div>
+              <div><strong style="color:var(--navy); display:block;">Preferred Time Slot</strong><%= booking.timeSlot %></div>
+              <div><strong style="color:var(--navy); display:block;">Service Address</strong><%= booking.address %></div>
+              <div><strong style="color:var(--navy); display:block;">Contact Phone</strong><%= booking.contactPhone %></div>
+              <div><strong style="color:var(--navy); display:block;">Customer</strong><%= booking.customer.name %> (<%= booking.customer.email %>)</div>
+              <div><strong style="color:var(--navy); display:block;">Provider</strong><%= booking.serviceSnapshot.providerBusinessName %> (<%= booking.provider.phone || booking.provider.email %>)</div>
+            </div>
+            <% if (booking.customerNotes) { %>
+              <div style="margin-top:1rem; padding-top:0.85rem; border-top:1px solid var(--border); font-size:0.86rem;">
+                <strong style="color:var(--navy);">Customer Notes:</strong> <%= booking.customerNotes %>
+              </div>
+            <% } %>
+            <% if (booking.providerNote) { %>
+              <div class="highlight-box" style="margin-top:0.85rem;">
+                <strong>Provider Note:</strong> <%= booking.providerNote %>
+              </div>
+            <% } %>
+          </section>
+
+          <section class="card card-pad">
+            <h2 class="card-title" style="margin-bottom:0.9rem;">Status Timeline</h2>
+            <div class="timeline">
+              <% booking.statusHistory.forEach(function(item) { %>
+                <div class="timeline-item">
+                  <span class="timeline-dot"></span>
+                  <div>
+                    <div class="timeline-title"><%= item.status %> <span style="font-weight:400; color:var(--text-muted);">&middot; by <%= item.changedByRole %></span></div>
+                    <div style="color:var(--text-secondary); font-size:0.83rem;"><%= item.note %></div>
+                    <div class="timeline-meta tabular"><%= helpers.formatDateTime(item.changedAt) %></div>
+                  </div>
+                </div>
+              <% }); %>
+            </div>
+          </section>
+
+          <!-- Review Section for Completed Bookings -->
+          <% if (booking.status === 'Completed') { %>
+            <section class="card card-pad">
+              <h2 class="card-title" style="margin-bottom:0.8rem;">Customer Review &amp; Rating</h2>
+              <% if (review) { %>
+                <div class="stars" style="font-size:1.15rem; margin-bottom:0.35rem;"><%= helpers.renderStars(review.rating) %> (<%= review.rating %>/5)</div>
+                <p style="font-size:0.89rem; color:var(--text-secondary);"><%= review.comment || 'No written comment.' %></p>
+                <div class="form-hint" style="margin-top:0.4rem;">Submitted on <%= helpers.formatDate(review.createdAt) %></div>
+              <% } else if (currentUser.role === 'customer') { %>
+                <form action="/bookings/<%= booking._id %>/review" method="POST" class="form-stack">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                  <div class="form-group">
+                    <label class="form-label">Rate this Service *</label>
+                    <div class="star-picker">
+                      <% [5,4,3,2,1].forEach(function(n) { %>
+                        <input type="radio" id="star-<%= n %>" name="rating" value="<%= n %>" <%= n === 5 ? 'checked' : '' %> />
+                        <label for="star-<%= n %>" title="<%= n %> star">★</label>
+                      <% }); %>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Your Feedback</label>
+                    <textarea name="comment" class="form-control" rows="2" placeholder="Share how the service went..."></textarea>
+                  </div>
+                  <div>
+                    <button type="submit" class="btn btn-teal btn-sm">Submit Verified Review</button>
+                  </div>
+                </form>
+              <% } else { %>
+                <p class="form-hint">Customer has not submitted a review yet.</p>
+              <% } %>
+            </section>
+          <% } %>
+        </div>
+
+        <aside style="display:flex; flex-direction:column; gap:1.1rem;">
+          <section class="card card-pad">
+            <h2 class="card-title" style="margin-bottom:0.85rem;">Payment Summary</h2>
+            <div class="price-breakdown">
+              <div class="price-row"><span>Service Charge</span><span class="tabular"><%= helpers.formatINR(booking.pricing.subtotal) %></span></div>
+              <div class="price-row"><span>GST (<%= Math.round(booking.pricing.taxRate * 100) %>%)</span><span class="tabular"><%= helpers.formatINR(booking.pricing.taxAmount) %></span></div>
+              <div class="price-row total"><span>Total Amount</span><span class="tabular"><%= helpers.formatINR(booking.pricing.totalAmount) %></span></div>
+            </div>
+            <a href="/bookings/<%= booking._id %>/invoice" class="btn btn-secondary btn-block btn-sm" style="margin-top:0.85rem;">Open Printable Invoice</a>
+          </section>
+
+          <!-- Provider Action Box -->
+          <% if (currentUser.role === 'provider' && allowedProviderTransitions.length > 0) { %>
+            <section class="card card-pad">
+              <h2 class="card-title" style="margin-bottom:0.75rem;">Update Booking Status</h2>
+              <form action="/bookings/<%= booking._id %>/status?_method=PATCH" method="POST" class="form-stack">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                <div class="form-group">
+                  <label class="form-label">Provider Note (Optional)</label>
+                  <input type="text" name="note" class="form-control" placeholder="e.g., Arriving on time / parts needed..." />
+                </div>
+                <div style="display:flex; flex-direction:column; gap:0.5rem;">
+                  <% allowedProviderTransitions.forEach(function(nextStatus) { %>
+                    <button
+                      type="submit"
+                      name="status"
+                      value="<%= nextStatus %>"
+                      class="btn <%= nextStatus === 'Rejected' || nextStatus === 'Cancelled' ? 'btn-danger-outline' : 'btn-teal' %> btn-block"
+                    >
+                      Mark as <%= nextStatus %>
+                    </button>
+                  <% }); %>
+                </div>
+              </form>
+            </section>
+          <% } %>
+
+          <!-- Customer Cancel Box -->
+          <% if (canCustomerCancel) { %>
+            <section class="card card-pad">
+              <h2 class="card-title" style="margin-bottom:0.5rem;">Need to cancel?</h2>
+              <p class="form-hint" style="margin-bottom:0.8rem;">Pending and Accepted bookings can be cancelled before service starts.</p>
+              <form action="/bookings/<%= booking._id %>/status?_method=PATCH" method="POST" data-confirm="Are you sure you want to cancel this booking?">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                <input type="hidden" name="status" value="Cancelled" />
+                <button type="submit" class="btn btn-danger-outline btn-block btn-sm">Cancel Booking</button>
+              </form>
+            </section>
+          <% } %>
+
+          <!-- Admin Override Box -->
+          <% if (currentUser.role === 'admin') { %>
+            <section class="card card-pad">
+              <h2 class="card-title" style="margin-bottom:0.7rem;">Admin Status Override</h2>
+              <form action="/bookings/<%= booking._id %>/status?_method=PATCH" method="POST" class="form-stack">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                <select name="status" class="form-control">
+                  <% allStatuses.forEach(function(s) { %>
+                    <option value="<%= s %>" <%= booking.status === s ? 'selected' : '' %>><%= s %></option>
+                  <% }); %>
+                </select>
+                <input type="text" name="note" class="form-control" placeholder="Admin note..." />
+                <button type="submit" class="btn btn-primary btn-sm">Update Status</button>
+              </form>
+            </section>
+          <% } %>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+<%- include('../partials/scripts') %>

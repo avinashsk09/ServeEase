@@ -1,0 +1,59 @@
+<%- include('../partials/head', { title }) %>
+
+<div class="auth-shell">
+  <aside class="auth-aside">
+    <a href="/" class="brand">
+      <span class="brand-mark light">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V9.5z"/></svg>
+      </span>
+      <span>ServeEase</span>
+    </a>
+
+    <div>
+      <h2>One platform for customers, providers &amp; admins.</h2>
+      <p>Sign in with your account and we&rsquo;ll route you straight to your role-specific dashboard with full security.</p>
+      <div class="auth-photo">
+        <img src="/images/hero-services.jpg" alt="Home service professional" />
+      </div>
+    </div>
+
+    <div style="font-size:0.8rem; color:#8da4c2;">Protected with scrypt hashing, rate limiting, MongoDB sessions, RBAC &amp; CSRF verification.</div>
+  </aside>
+
+  <main class="auth-panel">
+    <div class="auth-card">
+      <h1>Sign In</h1>
+      <p class="auth-sub">Access your ServeEase dashboard, bookings, or admin console.</p>
+
+      <%- include('../partials/flash') %>
+      <% if (errors && errors.length > 0) { %>
+        <div class="alert alert-error" style="margin-bottom:1rem;">
+          <ul class="alert-list">
+            <% errors.forEach(function(e) { %><li><%= e.msg %></li><% }); %>
+          </ul>
+        </div>
+      <% } %>
+
+      <form action="/auth/login" method="POST" class="form-stack">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <div class="form-group">
+          <label for="login-email" class="form-label">Email Address</label>
+          <input type="email" id="login-email" name="email" class="form-control" value="<%= formData.email || '' %>" placeholder="you@example.com" required />
+        </div>
+        <div class="form-group">
+          <label for="login-password" class="form-label">Password</label>
+          <input type="password" id="login-password" name="password" class="form-control" placeholder="Enter your password" required />
+        </div>
+        <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block btn-lg">Sign In</button>
+      </form>
+
+      <p style="margin-top:1rem; text-align:center; font-size:0.85rem; color:var(--text-secondary);">
+        New here?
+        <a href="/auth/register/customer" class="link-accent">Customer Sign Up</a> &middot;
+        <a href="/auth/register/provider" class="link-accent">Provider Sign Up</a>
+      </p>
+    </div>
+  </main>
+</div>
+
+<%- include('../partials/scripts') %>

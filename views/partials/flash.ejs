@@ -1,0 +1,10 @@
+<% if (typeof flash !== 'undefined' && flash && flash.length > 0) { %>
+  <div class="flash-stack" role="status">
+    <% flash.forEach(function(item) { %>
+      <div class="alert alert-<%= item.type %>">
+        <span><%= item.message %></span>
+        <button type="button" class="alert-close" data-dismiss-alert aria-label="Dismiss">&times;</button>
+      </div>
+    <% }); %>
+  </div>
+<% } %>

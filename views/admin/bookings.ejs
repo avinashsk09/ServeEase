@@ -1,0 +1,53 @@
+<%- include('../partials/head', { title }) %>
+<div class="app-shell">
+  <%- include('../partials/sidebar', { activePage }) %>
+  <main class="main-content">
+    <div class="page-wrap">
+      <%- include('../partials/flash') %>
+      <header class="page-head">
+        <div>
+          <div class="page-kicker">Admin Console</div>
+          <h1 class="page-title">Monitor All Bookings</h1>
+          <p class="page-sub">Inspect every booking across customers and providers or view printable invoices.</p>
+        </div>
+      </header>
+
+      <div class="chip-row">
+        <a href="/admin/bookings" class="chip <%= !statusFilter ? 'active' : '' %>">All</a>
+        <% statuses.forEach(function(s) { %>
+          <a href="/admin/bookings?status=<%= encodeURIComponent(s) %>" class="chip <%= statusFilter === s ? 'active' : '' %>"><%= s %></a>
+        <% }); %>
+      </div>
+
+      <section class="card">
+        <% if (bookings.length > 0) { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Booking ID</th><th>Customer</th><th>Provider</th><th>Service</th><th>Schedule</th><th>Total</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>
+                <% bookings.forEach(function(b) { %>
+                  <tr>
+                    <td><strong class="tabular"><%= b.bookingNumber %></strong></td>
+                    <td><%= b.customer ? b.customer.name : '—' %></td>
+                    <td><%= b.serviceSnapshot.providerBusinessName %></td>
+                    <td><%= b.serviceSnapshot.title %></td>
+                    <td class="tabular"><%= helpers.formatDate(b.scheduledDate) %><br /><span class="form-hint"><%= b.timeSlot %></span></td>
+                    <td class="tabular"><strong><%= helpers.formatINR(b.pricing.totalAmount) %></strong></td>
+                    <td><span class="badge badge-<%= helpers.badgeClass(b.status) %>"><%= b.status %></span></td>
+                    <td style="white-space:nowrap;">
+                      <a href="/bookings/<%= b._id %>" class="btn btn-secondary btn-sm">Inspect</a>
+                      <a href="/bookings/<%= b._id %>/invoice" class="btn btn-ghost btn-sm">Invoice</a>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <div class="empty-box"><h3>No bookings match this filter</h3></div>
+        <% } %>
+      </section>
+    </div>
+  </main>
+</div>
+<%- include('../partials/scripts') %>

@@ -1,0 +1,14 @@
+<%- include('../partials/head', { title }) %>
+<main class="error-page">
+  <div class="card error-card">
+    <div class="error-code"><%= status || 500 %></div>
+    <h1 style="margin-bottom:0.5rem;"><%= title %></h1>
+    <p style="color:var(--text-secondary); margin-bottom:1.4rem;"><%= message %></p>
+    <% const safeUser = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : null; %>
+    <% const backUrl = (safeUser && typeof helpers !== 'undefined' && helpers) ? helpers.getDashboardRouteForRole(safeUser.role) : '/'; %>
+    <a href="<%= backUrl %>" class="btn btn-primary">
+      <%= safeUser ? 'Back to Dashboard' : 'Go Home' %>
+    </a>
+  </div>
+</main>
+<%- include('../partials/scripts') %>

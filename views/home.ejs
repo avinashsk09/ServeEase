@@ -1,0 +1,164 @@
+<%- include('partials/head', { title }) %>
+<%- include('partials/navbar') %>
+
+<main>
+  <section class="hero-wrap">
+    <div class="container hero-grid">
+      <div>
+        <div class="hero-eyebrow">Trusted Home &amp; Tech Services</div>
+        <h1 class="hero-title">Book verified professionals right at your doorstep.</h1>
+        <p class="hero-sub">
+          From plumbing and electrical fixes to AC servicing, deep cleaning, painting, and computer repair —
+          compare transparent pricing, read verified customer reviews, and book in seconds.
+        </p>
+
+        <form action="/services" method="GET" class="hero-search" role="search">
+          <input type="search" name="q" placeholder="Search AC repair, plumbing, laptop upgrade..." aria-label="Search services" />
+          <button type="submit" class="btn btn-teal">Search Services</button>
+        </form>
+
+        <div class="hero-stats">
+          <div><strong class="tabular"><%= stats.categories %></strong>Service Categories</div>
+          <div><strong class="tabular"><%= stats.providers %></strong>Verified Providers</div>
+          <div><strong class="tabular"><%= stats.services %></strong>Active Services</div>
+        </div>
+      </div>
+
+      <div class="hero-media">
+        <div class="hero-frame">
+          <img src="/images/hero-services.jpg" alt="Friendly technician servicing a split air conditioner in a sunlit home" />
+        </div>
+        <% if (featuredServices && featuredServices.length > 0) { %>
+          <% const topSvc = featuredServices[0]; %>
+          <a href="/services/<%= topSvc._id %>" class="hero-float" style="text-decoration:none; color:inherit;">
+            <div class="hero-float-kicker">Top Rated Service</div>
+            <div class="hero-float-title"><%= topSvc.title %></div>
+            <div class="hero-float-meta">
+              <%= topSvc.ratingCount > 0 ? `★ ${topSvc.ratingAvg.toFixed(1)} (${topSvc.ratingCount} verified)` : 'Newly listed' %>
+              &middot; <%= helpers.formatINR(topSvc.price) %> + GST
+            </div>
+          </a>
+        <% } %>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">Explore by Category</h2>
+          <p class="section-sub">Choose a specialty to compare verified providers and fixed charges.</p>
+        </div>
+        <a href="/services" class="link-accent">View all services →</a>
+      </div>
+
+      <div class="cat-grid">
+        <% categories.forEach(function(cat) { %>
+          <a href="/services?category=<%= cat.slug %>" class="cat-card">
+            <div class="cat-card-head">
+              <span class="cat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+                </svg>
+              </span>
+              <span class="cat-count tabular"><%= cat.serviceCount %> service<%= cat.serviceCount === 1 ? '' : 's' %></span>
+            </div>
+            <h3><%= cat.name %></h3>
+            <p><%= cat.description %></p>
+          </a>
+        <% }); %>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">Featured Services</h2>
+          <p class="section-sub">Upfront charges from admin-approved local professionals.</p>
+        </div>
+        <a href="/services" class="link-accent">Browse catalog →</a>
+      </div>
+
+      <% if (featuredServices && featuredServices.length > 0) { %>
+        <div class="service-grid">
+          <% featuredServices.forEach(function(svc) { %>
+            <article class="service-card">
+              <div>
+                <div class="service-meta-top">
+                  <span class="badge badge-cat"><%= svc.category ? svc.category.name : 'Service' %></span>
+                  <span class="stars" title="<%= svc.ratingAvg %> out of 5">
+                    <%= svc.ratingCount > 0 ? `★ ${svc.ratingAvg.toFixed(1)} (${svc.ratingCount})` : 'New' %>
+                  </span>
+                </div>
+                <a href="/services/<%= svc._id %>" class="service-title"><%= svc.title %></a>
+                <p class="service-desc"><%= svc.description %></p>
+                <div class="service-provider">
+                  by <strong><%= svc.provider.providerProfile.businessName || svc.provider.name %></strong>
+                  <% if (svc.provider.city) { %> &middot; <%= svc.provider.city %><% } %>
+                </div>
+              </div>
+
+              <div class="service-foot">
+                <div>
+                  <span class="service-price tabular"><%= helpers.formatINR(svc.price) %></span>
+                  <span class="service-dur">~<%= svc.durationMinutes %> mins</span>
+                </div>
+                <a href="/services/<%= svc._id %>" class="btn btn-primary btn-sm">View &amp; Book</a>
+              </div>
+            </article>
+          <% }); %>
+        </div>
+      <% } else { %>
+        <div class="card empty-box">
+          <h3>No services published yet</h3>
+          <p>Verified professionals haven&rsquo;t added services yet. Are you a skilled technician or home-service business?</p>
+          <a href="/auth/register/provider" class="btn btn-teal">Join as a Provider</a>
+        </div>
+      <% } %>
+    </div>
+  </section>
+
+  <% if (recentReviews && recentReviews.length > 0) { %>
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">What Customers Say</h2>
+            <p class="section-sub">Verified reviews submitted only after completed bookings.</p>
+          </div>
+        </div>
+
+        <div class="reviews-grid">
+          <% recentReviews.forEach(function(rev) { %>
+            <article class="review-card">
+              <div class="stars"><%= helpers.renderStars(rev.rating) %></div>
+              <p class="review-comment">&ldquo;<%= rev.comment %>&rdquo;</p>
+              <div class="review-author">
+                <strong><%= rev.customer ? rev.customer.name : 'Customer' %></strong>
+                &middot; <%= rev.service ? rev.service.title : 'Service' %>
+              </div>
+            </article>
+          <% }); %>
+        </div>
+      </div>
+    </section>
+  <% } %>
+
+  <section class="container">
+    <div class="cta-band">
+      <div>
+        <h2>Need a pro today — or ready to grow your business?</h2>
+        <p>Create a free customer account to book vetted experts, or register as a service provider to receive local requests.</p>
+      </div>
+      <div class="cta-actions">
+        <a href="/auth/register/customer" class="btn btn-teal btn-lg">Book a Service</a>
+        <a href="/auth/register/provider" class="btn btn-secondary btn-lg">Join as Provider</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>

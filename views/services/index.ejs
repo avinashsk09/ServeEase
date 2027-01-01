@@ -1,0 +1,93 @@
+<%- include('../partials/head', { title }) %>
+<%- include('../partials/navbar') %>
+
+<main class="container" style="padding-top: 2rem; padding-bottom: 3rem;">
+  <div class="page-head">
+    <div>
+      <div class="page-kicker">Service Catalog</div>
+      <h1 class="page-title">Browse Verified Services</h1>
+      <p class="page-sub">Search by keyword, filter by category or budget, and book online.</p>
+    </div>
+  </div>
+
+  <section class="filter-bar">
+    <form action="/services" method="GET">
+      <div class="filter-grid">
+        <div class="form-group">
+          <label for="s-q" class="form-label">Search Service</label>
+          <input type="search" id="s-q" name="q" class="form-control" placeholder="e.g., AC cleaning, tap leak..." value="<%= filters.q %>" />
+        </div>
+        <div class="form-group">
+          <label for="s-cat" class="form-label">Category</label>
+          <select id="s-cat" name="category" class="form-control">
+            <option value="">All Categories</option>
+            <% categories.forEach(function(cat) { %>
+              <option value="<%= cat.slug %>" <%= filters.category === cat.slug ? 'selected' : '' %>><%= cat.name %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="s-max" class="form-label">Max Price (₹)</label>
+          <input type="number" id="s-max" name="maxPrice" class="form-control" placeholder="e.g., 1500" min="50" value="<%= filters.maxPrice %>" />
+        </div>
+        <div class="form-group">
+          <label for="s-sort" class="form-label">Sort By</label>
+          <select id="s-sort" name="sort" class="form-control">
+            <% sortOptions.forEach(function(opt) { %>
+              <option value="<%= opt.value %>" <%= filters.sort === opt.value ? 'selected' : '' %>><%= opt.label %></option>
+            <% }); %>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+      </div>
+      <% if (hasActiveFilters) { %>
+        <div style="margin-top:0.75rem; font-size:0.82rem; display:flex; justify-content:space-between;">
+          <span style="color:var(--text-muted);">Showing <strong class="tabular"><%= services.length %></strong> matching service(s)</span>
+          <a href="/services" class="link-accent">Clear filters</a>
+        </div>
+      <% } %>
+    </form>
+  </section>
+
+  <% if (services.length > 0) { %>
+    <div class="service-grid">
+      <% services.forEach(function(svc) { %>
+        <article class="service-card">
+          <div>
+            <div class="service-meta-top">
+              <span class="badge badge-cat"><%= svc.category ? svc.category.name : 'Service' %></span>
+              <span class="stars"><%= svc.ratingCount > 0 ? `★ ${svc.ratingAvg.toFixed(1)} (${svc.ratingCount})` : 'New' %></span>
+            </div>
+            <a href="/services/<%= svc._id %>" class="service-title"><%= svc.title %></a>
+            <p class="service-desc"><%= svc.description %></p>
+            <div class="service-provider">
+              by <strong><%= svc.provider.providerProfile.businessName || svc.provider.name %></strong>
+              <% if (svc.serviceArea) { %> &middot; <%= svc.serviceArea %><% } %>
+            </div>
+          </div>
+          <div class="service-foot">
+            <div>
+              <span class="service-price tabular"><%= helpers.formatINR(svc.price) %></span>
+              <span class="service-dur">~<%= svc.durationMinutes %> mins</span>
+            </div>
+            <a href="/services/<%= svc._id %>" class="btn btn-primary btn-sm">View &amp; Book</a>
+          </div>
+        </article>
+      <% }); %>
+    </div>
+  <% } else { %>
+    <div class="card empty-box">
+      <% if (hasActiveFilters) { %>
+        <h3>No services found</h3>
+        <p>Try widening your search keyword, category, or max price filter.</p>
+        <a href="/services" class="btn btn-secondary">Clear Filters</a>
+      <% } else { %>
+        <h3>No services listed yet</h3>
+        <p>Once verified service providers are approved and publish their offerings, they will appear here automatically.</p>
+        <a href="/auth/register/provider" class="btn btn-teal">Join as a Provider</a>
+      <% } %>
+    </div>
+  <% } %>
+</main>
+
+<%- include('../partials/footer') %>

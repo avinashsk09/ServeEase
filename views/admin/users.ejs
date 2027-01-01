@@ -1,0 +1,76 @@
+<%- include('../partials/head', { title }) %>
+<div class="app-shell">
+  <%- include('../partials/sidebar', { activePage }) %>
+  <main class="main-content">
+    <div class="page-wrap">
+      <%- include('../partials/flash') %>
+      <header class="page-head">
+        <div>
+          <div class="page-kicker">Admin Console</div>
+          <h1 class="page-title">Manage Users &amp; Providers</h1>
+          <p class="page-sub">Approve or reject provider registrations and activate or deactivate accounts.</p>
+        </div>
+      </header>
+
+      <div class="chip-row">
+        <a href="/admin/users" class="chip <%= !filters.role && !filters.approval ? 'active' : '' %>">All Accounts</a>
+        <a href="/admin/users?role=customer" class="chip <%= filters.role === 'customer' ? 'active' : '' %>">Customers</a>
+        <a href="/admin/users?role=provider" class="chip <%= filters.role === 'provider' && !filters.approval ? 'active' : '' %>">All Providers</a>
+        <a href="/admin/users?approval=pending" class="chip <%= filters.approval === 'pending' ? 'active' : '' %>">Pending Providers</a>
+      </div>
+
+      <section class="card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Name / Business</th><th>Role</th><th>Email &amp; Phone</th><th>Approval</th><th>Account</th><th>Actions</th></tr></thead>
+            <tbody>
+              <% users.forEach(function(u) { %>
+                <tr>
+                  <td>
+                    <strong><%= u.role === 'provider' && u.providerProfile.businessName ? u.providerProfile.businessName : u.name %></strong>
+                    <% if (u.role === 'provider') { %>
+                      <br /><span class="form-hint"><%= u.name %> &middot; <%= u.providerProfile.specialty %></span>
+                    <% } %>
+                  </td>
+                  <td><span class="badge badge-cat" style="text-transform:capitalize;"><%= u.role %></span></td>
+                  <td><%= u.email %><br /><span class="form-hint"><%= u.phone || '—' %></span></td>
+                  <td>
+                    <% if (u.role === 'provider') { %>
+                      <span class="badge badge-<%= u.providerProfile.approvalStatus === 'approved' ? 'completed' : (u.providerProfile.approvalStatus === 'pending' ? 'pending' : 'rejected') %>" style="text-transform:capitalize;">
+                        <%= u.providerProfile.approvalStatus %>
+                      </span>
+                    <% } else { %>
+                      <span class="form-hint">N/A</span>
+                    <% } %>
+                  </td>
+                  <td>
+                    <span class="badge <%= u.isActive ? 'badge-completed' : 'badge-inactive' %>"><%= u.isActive ? 'Active' : 'Disabled' %></span>
+                  </td>
+                  <td style="white-space:nowrap;">
+                    <% if (u.role === 'provider' && u.providerProfile.approvalStatus !== 'approved') { %>
+                      <form action="/admin/providers/<%= u._id %>/approval?_method=PATCH" method="POST" style="display:inline;">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                        <button type="submit" name="decision" value="approved" class="btn btn-teal btn-sm">Approve</button>
+                      </form>
+                    <% } %>
+                    <% if (u.role === 'provider' && u.providerProfile.approvalStatus === 'pending') { %>
+                      <form action="/admin/providers/<%= u._id %>/approval?_method=PATCH" method="POST" style="display:inline;">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                        <button type="submit" name="decision" value="rejected" class="btn btn-danger-outline btn-sm">Reject</button>
+                      </form>
+                    <% } %>
+                    <form action="/admin/users/<%= u._id %>/toggle-active?_method=PATCH" method="POST" style="display:inline;">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+                      <button type="submit" class="btn btn-secondary btn-sm"><%= u.isActive ? 'Disable' : 'Activate' %></button>
+                    </form>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<%- include('../partials/scripts') %>

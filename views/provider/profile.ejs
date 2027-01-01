@@ -1,0 +1,60 @@
+<%- include('../partials/head', { title }) %>
+<div class="app-shell">
+  <%- include('../partials/sidebar', { activePage }) %>
+  <main class="main-content">
+    <div class="page-wrap">
+      <%- include('../partials/flash') %>
+      <header class="page-head">
+        <div>
+          <div class="page-kicker">Provider Portal</div>
+          <h1 class="page-title">Provider Profile</h1>
+          <p class="page-sub">Manage your business details shown to customers.</p>
+        </div>
+      </header>
+
+      <section class="card card-pad" style="max-width:700px;">
+        <form action="/provider/profile?_method=PUT" method="POST" class="form-stack">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">Owner Full Name *</label>
+              <input type="text" name="name" class="form-control" value="<%= profile.name %>" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Business Name *</label>
+              <input type="text" name="businessName" class="form-control" value="<%= profile.providerProfile.businessName %>" required />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">Specialty</label>
+              <input type="text" name="specialty" class="form-control" value="<%= profile.providerProfile.specialty %>" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Experience (Years)</label>
+              <input type="number" name="experienceYears" class="form-control" min="0" max="60" value="<%= profile.providerProfile.experienceYears %>" />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">Phone</label>
+              <input type="text" name="phone" class="form-control" value="<%= profile.phone || '' %>" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">City</label>
+              <input type="text" name="city" class="form-control" value="<%= profile.city || '' %>" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Bio</label>
+            <textarea name="bio" class="form-control" rows="3"><%= profile.providerProfile.bio || '' %></textarea>
+          </div>
+          <div style="display:flex; justify-content:flex-end;">
+            <button type="submit" class="btn btn-teal">Save Profile</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+</div>
+<%- include('../partials/scripts') %>
